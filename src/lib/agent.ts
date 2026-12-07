@@ -1,0 +1,84 @@
+import { getLlm } from "./llm";
+import type { Content, Part } from "./llm/types";
+import { buildSystemPrompt } from "./prompt";
+import { OFFICE_PHONE } from "./policy";
+import { ChatMessage, Conversation, saveConversation } from "./store";
+import { executeTool, toolDeclarations } from "./tools";
+
+const MAX_STEPS = 6;
+export const MAX_USER_CHARS = 1000;
+export const MAX_MESSAGES_PER_CHAT = 60;
+
+export interface AgentReply {
+  reply: string;
+  handedOff: boolean;
+}
+
+const now = () => new Date().toISOString();
+
+/** Rebuild model history from stored user/assistant text. Tool traffic is shown to staff as "event" rows and not replayed. */
+function historyFor(conv: Conversation): Content[] {
+  const contents: Content[] = [];
+  for (const m of conv.messages) {
+    if (m.role === "event") continue;
+    const role = m.role === "user" ? "user" : "model";
+    const last = contents[contents.length - 1];
+    if (last && last.role === role) (last.parts as Part[]).push({ text: m.text });
+    else contents.push({ role, parts: [{ text: m.text }] });
+  }
+  return contents;
+}
+
+function textOf(parts: Part[]): string {
+  return parts
+    .map((p) => ("text" in p && !(p as { thought?: boolean }).thought ? p.text : ""))
+    .join("")
+    .trim();
+}
+
+/** One customer turn: run the model, execute any tool calls, return the final reply. */
+export async function runTurn(conv: Conversation, userText: string): Promise<AgentReply> {
+  conv.messages.push({ role: "user", text: userText.slice(0, MAX_USER_CHARS), at: now() });
+  const contents = historyFor(conv);
+  const system = buildSystemPrompt(conv);
+  let reply = "";
+
+  try {
+    const llm = getLlm();
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const res = await llm.generate({ system, contents, tools: toolDeclarations });
+      conv.usage.llmCalls += 1;
+      conv.usage.inputTokens += res.usage.inputTokens;
+      conv.usage.outputTokens += res.usage.outputTokens;
+
+      const calls = res.parts.filter((p): p is Extract<Part, { functionCall: unknown }> => "functionCall" in p);
+      if (calls.length === 0) {
+        reply = textOf(res.parts);
+        break;
+      }
+      // Keep the model's parts exactly as returned (Gemini needs thought signatures echoed back).
+      contents.push({ role: "model", parts: res.parts });
+      const responses: Part[] = [];
+      for (const c of calls) {
+        const result = executeTool(c.functionCall.name, c.functionCall.args ?? {}, { conversation: conv });
+        responses.push({ functionResponse: { name: c.functionCall.name, response: result } });
+        const ev: ChatMessage = {
+          role: "event",
+          tool: c.functionCall.name,
+          at: now(),
+          text: `${c.functionCall.name}(${JSON.stringify(c.functionCall.args)}) -> ${JSON.stringify(result).slice(0, 400)}`,
+        };
+        conv.messages.push(ev);
+      }
+      contents.push({ role: "user", parts: responses });
+    }
+    if (!reply) reply = `Sorry, I could not finish that. Please call the office on ${OFFICE_PHONE} and they will help you.`;
+  } catch (e) {
+    conv.messages.push({ role: "event", tool: "error", at: now(), text: `Agent error: ${String(e).slice(0, 300)}` });
+    reply = `Sorry, I am having a technical problem right now. Please call the office on ${OFFICE_PHONE}.`;
+  }
+
+  conv.messages.push({ role: "assistant", text: reply, at: now() });
+  saveConversation(conv);
+  return { reply, handedOff: conv.status === "handed_off" };
+}

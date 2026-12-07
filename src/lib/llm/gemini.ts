@@ -1,0 +1,47 @@
+import type { Llm, LlmRequest, LlmResponse, Part } from "./types";
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Gemini via plain REST: one fewer dependency, and the whole provider fits on one screen. */
+export class GeminiLlm implements Llm {
+  constructor(
+    private apiKey: string,
+    private model = "gemini-2.5-flash",
+  ) {}
+
+  async generate(req: LlmRequest): Promise<LlmResponse> {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${this.model}:generateContent`;
+    const body = {
+      systemInstruction: { parts: [{ text: req.system }] },
+      contents: req.contents,
+      tools: [{ functionDeclarations: req.tools }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 1024 },
+    };
+
+    let lastError = "";
+    // Free-tier keys hit 429/503 often. Retry a few times with backoff before giving up.
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": this.apiKey },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          candidates?: { content?: { parts?: Part[] }; finishReason?: string }[];
+          usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number; thoughtsTokenCount?: number };
+        };
+        const parts = (json.candidates?.[0]?.content?.parts ?? []) as Part[];
+        const u = json.usageMetadata ?? {};
+        return {
+          parts,
+          usage: { inputTokens: u.promptTokenCount ?? 0, outputTokens: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0) },
+        };
+      }
+      lastError = `Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`;
+      if (res.status !== 429 && res.status < 500) break;
+      await sleep(1500 * 2 ** attempt);
+    }
+    throw new Error(lastError);
+  }
+}
