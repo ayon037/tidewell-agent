@@ -1,4 +1,4 @@
-import { findOrder, Order } from "./orders";
+import { findOrder, normaliseOrderId, Order } from "./orders";
 import {
   OFFICE_PHONE,
   TODAY,
@@ -12,7 +12,15 @@ import {
   zoneForNeighbourhood,
 } from "./policy";
 import { dayName, findSlots, pickTechnician } from "./scheduling";
-import { addBooking, addHandoff, Conversation, HandoffReason, listBookings } from "./store";
+import {
+  addBooking,
+  addHandoff,
+  Conversation,
+  HandoffReason,
+  isOrderLocked,
+  listBookings,
+  recordOrderFailure,
+} from "./store";
 
 /**
  * Every rule that must hold lives here, in code, not in the prompt:
@@ -190,10 +198,13 @@ function lookupOrder(args: Record<string, string>, ctx: ToolContext): ToolResult
         "No proof given yet. Ask for the last 4 digits of the phone number on the order (or the email address if the order has no phone). Do not say whether the order exists.",
     };
   }
-  const order = findOrder(args.order_id ?? "");
-  // Same answer for "no such order" and "wrong proof": we must not confirm whether an order exists.
-  if (!order || !verify(order, last4, args.email ?? "")) {
+  const orderId = normaliseOrderId(args.order_id ?? "");
+  const order = findOrder(orderId);
+  // Same answer for "no such order", "wrong proof" and "locked": we must not confirm whether an order exists.
+  const locked = isOrderLocked(orderId);
+  if (locked || !order || !verify(order, last4, args.email ?? "")) {
     conv.failedVerifications += 1;
+    if (!locked) recordOrderFailure(orderId);
     return {
       verified: false,
       message:

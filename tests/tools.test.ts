@@ -53,6 +53,17 @@ describe("order lookup / identity", () => {
     expect(conv.failedVerifications).toBe(0);
     expect(run("lookup_order", { order_id: "TW-1042", last4_phone: "4471" }).verified).toBe(true);
   });
+  it("locks an order after 5 wrong guesses spread over new chats", () => {
+    for (let i = 0; i < 5; i++) {
+      conv = createConversation();
+      run("lookup_order", { order_id: "TW-1042", last4_phone: "1111" });
+    }
+    conv = createConversation();
+    const locked = run("lookup_order", { order_id: "tw1042", last4_phone: "4471" });
+    expect(locked.verified).toBe(false);
+    expect(locked).toEqual(run("lookup_order", { order_id: "TW-9999", last4_phone: "4471" }));
+    expect(run("lookup_order", { order_id: "TW-1063", last4_phone: "8815" }).verified).toBe(true);
+  });
   it("never leaks internal notes or technician surname/phone", () => {
     const r = run("lookup_order", { order_id: "TW-1042", last4_phone: "4471" });
     const text = JSON.stringify(r);

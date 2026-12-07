@@ -4,7 +4,7 @@
 - **Conflicting documents:** the newest wins. Only the March 2026 price list is used. The 2025 list and the 2023 Dunmore post are excluded; the 2024 FAQ is marked outdated (it says 30-day warranty; policy says 90 days labour, 12 months parts).
 - **Refunds (stretch goal) skipped.** Every refund request goes to a human.
 - **Same-day visits** need availability the agent cannot see, so they go to the office.
-- **Identity:** order ID plus last 4 phone digits, or email if no phone. Wrong proof and unknown order look the same; three failures lock the chat.
+- **Identity:** order ID plus last 4 phone digits, or email if no phone. Wrong proof and unknown order look the same; three failures lock the chat, five lock that order for 24 hours.
 - **Public holidays** are mentioned but not listed. Only the four listed dates are blocked. Question for Marta.
 - **Bookings** are created without office confirmation. Does Marta want that step?
 - **Model:** `gemini-3.5-flash-lite`. The free tier of the larger Flash model allowed only 20 requests a day.

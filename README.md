@@ -23,7 +23,7 @@ daily request limits. For a deployed app, turn on billing, or customers will see
 ## Tests and evals
 
 ```bash
-npm test          # 34 fast tests, no API key, no network: data cleaning, rules, tools, agent loop
+npm test          # 35 fast tests, no API key, no network: data cleaning, rules, tools, agent loop
 npm run eval      # 20 test conversations against the real model; prints the pass rate
 ```
 

@@ -68,6 +68,8 @@ interface Data {
   conversations: Record<string, Conversation>;
   handoffs: Handoff[];
   bookings: Booking[];
+  /** Failed identity checks per order ID, across all chats. */
+  orderFailures?: Record<string, { count: number; since: number }>;
 }
 
 const dir = () => path.resolve(process.env.DATA_DIR || ".data");
@@ -121,6 +123,26 @@ export function createConversation(): Conversation {
 export function saveConversation(c: Conversation) {
   c.updatedAt = new Date().toISOString();
   load().conversations[c.id] = c;
+  save();
+}
+
+const MAX_FAILURES_PER_ORDER = 5;
+const FAILURE_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The per-chat limit alone would let someone guess 4 digits by opening new chats, so failures are also
+ * counted per order ID. The lock expires, so a stranger cannot shut a real customer out for good.
+ */
+export function isOrderLocked(orderId: string): boolean {
+  const f = load().orderFailures?.[orderId];
+  return !!f && Date.now() - f.since < FAILURE_WINDOW_MS && f.count >= MAX_FAILURES_PER_ORDER;
+}
+
+export function recordOrderFailure(orderId: string) {
+  const all = (load().orderFailures ??= {});
+  const f = all[orderId];
+  if (!f || Date.now() - f.since >= FAILURE_WINDOW_MS) all[orderId] = { count: 1, since: Date.now() };
+  else f.count += 1;
   save();
 }
 

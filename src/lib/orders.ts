@@ -245,8 +245,12 @@ export function getOrderData(): OrderData {
   return cache;
 }
 
-export function findOrder(id: string): Order | undefined {
+export function normaliseOrderId(id: string): string {
   const key = id.trim().toUpperCase().replace(/\s+/g, "");
-  const normalised = /^TW-?\d+$/.test(key) ? key.replace(/^TW-?/, "TW-") : key;
-  return getOrderData().orders.find((o) => o.id === normalised);
+  return /^TW-?\d+$/.test(key) ? key.replace(/^TW-?/, "TW-") : key;
+}
+
+export function findOrder(id: string): Order | undefined {
+  const key = normaliseOrderId(id);
+  return getOrderData().orders.find((o) => o.id === key);
 }
