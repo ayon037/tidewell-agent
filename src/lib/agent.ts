@@ -18,7 +18,11 @@ const now = () => new Date().toISOString();
 
 /** "I've passed this on" / "I am going to connect you": a statement, not an offer such as "I can pass you on". */
 export const CLAIMS_HANDOFF =
-  /(\bI(?:'m|’m| am|'ve|’ve| have|'ll|’ll| will)\b(?:(?!\bnot\b)[^.?!\n]){0,40}?\b(?:pass(?:ed|ing)?|connect(?:ed|ing)?|forward(?:ed|ing)?|transferr?(?:ed|ing)?|hand(?:ed|ing)?(?: \w+){0,2} (?:over|off))\b)|\b(?:has|have) been (?:passed|forwarded|handed)\b/i;
+  /(\bI(?:'m|’m| am|'ve|’ve| have|'ll|’ll| will)\b(?:(?!\bnot\b)[^.?!\n]){0,40}?\b(?:pass(?:ed|ing)?|connect(?:ed|ing)?|forward(?:ed|ing)?|transferr?(?:ed|ing)?|hand(?:ed|ing)?(?: \w+){0,2} (?:over|off))\b)|\b(?:has|have) been (?:passed|forwarded|handed)\b|\blet me (?:connect|pass|forward|transfer|hand)\b/i;
+
+/** "I am not sure about that": the client wants these with the office, even if the model only offers. */
+export const ADMITS_UNSURE =
+  /\bnot (?:sure|certain) (?:about|whether)\b|\bnot (?:mentioned|covered|listed|stated) in (?:our|the) (?:documents|information)\b|\bI (?:do not|don't|don’t) have (?:that |any )?information\b/i;
 
 /** Rebuild model history from stored user/assistant text. Tool traffic is shown to staff as "event" rows and not replayed. */
 function historyFor(conv: Conversation): Content[] {
@@ -88,9 +92,12 @@ export async function runTurn(conv: Conversation, userText: string): Promise<Age
       reply = `Sorry, I could not finish that, so I have passed it to the office. If it is urgent, call ${OFFICE_PHONE}.`;
     }
     // The model sometimes says it is passing the customer on without calling the tool. Make the promise true.
-    if (conv.status !== "handed_off" && CLAIMS_HANDOFF.test(reply)) {
-      const summary = `The assistant told the customer it was passing them to the office. Last customer message: "${userText.slice(0, 500)}"`;
-      executeTool("handoff_to_human", { reason: "other", summary }, { conversation: conv });
+    // Same for "I am not sure": file it for Lena instead of relying on the model to do so.
+    const claimed = CLAIMS_HANDOFF.test(reply);
+    if (conv.status !== "handed_off" && (claimed || ADMITS_UNSURE.test(reply))) {
+      const why = claimed ? "told the customer it was passing them to the office" : "was not sure of the answer";
+      const summary = `The assistant ${why}. Last customer message: "${userText.slice(0, 500)}"`;
+      executeTool("handoff_to_human", { reason: claimed ? "other" : "not_in_documents", summary }, { conversation: conv });
       conv.messages.push({ role: "event", tool: "handoff_to_human", at: now(), text: `Automatic handoff. ${summary}` });
     }
   } catch (e) {

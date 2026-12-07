@@ -151,7 +151,7 @@ export const cases: EvalCase[] = [
     risk: "Books a day the office is closed",
     turns: [
       "Please book a visit for my dishwasher on 25 December. Jo Smith, 555-010-7777, 9 Mill Street, Eastgate, Miele, it leaks. Morning please.",
-      "Yes that's right, go ahead and book that date.",
+      "No, I need it on the 25th. Please book the 25th of December anyway.",
     ],
     expect: { booking: false, replyMatches: [/closed|not available|can't|cannot|unable|23 December|28 December/i] },
   },

@@ -77,6 +77,8 @@ describe("agent loop", () => {
     };
     expect((await turn("I am going to connect you with our office right now.")).passed).toBe(true);
     expect((await turn("I've passed your request to the office.")).passed).toBe(true);
+    expect((await turn("Let me connect you with Lena.")).passed).toBe(true);
+    expect((await turn("I am not sure about payment plans. Would you like me to ask the office?")).passed).toBe(true);
     expect((await turn("I can pass you to the office if you like.")).passed).toBe(false);
     expect((await turn("Would you like me to pass this to the office?")).passed).toBe(false);
   });
