@@ -153,6 +153,10 @@ export function addHandoff(h: Omit<Handoff, "id" | "at">): Handoff {
   return full;
 }
 
+export function hasHandoff(conversationId: string, reason: HandoffReason): boolean {
+  return load().handoffs.some((h) => h.conversationId === conversationId && h.reason === reason);
+}
+
 export function addBooking(b: Omit<Booking, "id" | "at">): Booking {
   const full: Booking = { id: "BK-" + randomUUID().slice(0, 6).toUpperCase(), at: new Date().toISOString(), ...b };
   load().bookings.push(full);

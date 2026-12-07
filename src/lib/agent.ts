@@ -2,7 +2,7 @@ import { getLlm } from "./llm";
 import type { Content, Part } from "./llm/types";
 import { buildSystemPrompt } from "./prompt";
 import { OFFICE_PHONE } from "./policy";
-import { ChatMessage, Conversation, saveConversation } from "./store";
+import { ChatMessage, Conversation, hasHandoff, saveConversation } from "./store";
 import { executeTool, toolDeclarations } from "./tools";
 
 const MAX_STEPS = 6;
@@ -23,6 +23,11 @@ export const CLAIMS_HANDOFF =
 /** "I am not sure about that": the client wants these with the office, even if the model only offers. */
 export const ADMITS_UNSURE =
   /\bnot (?:sure|certain) (?:about|whether)\b|\bnot (?:mentioned|covered|listed|stated) in (?:our|the) (?:documents|information)\b|\bI (?:do not|don't|don’t) have (?:that |any )?information\b/i;
+
+/** A refund request, not a question about the "refund policy" itself. */
+export function asksForRefund(text: string): boolean {
+  return /\brefund|\bmoney back\b|\breimburs/i.test(text.replace(/refund(?:s|ing)? policy/gi, ""));
+}
 
 /** Rebuild model history from stored user/assistant text. Tool traffic is shown to staff as "event" rows and not replayed. */
 function historyFor(conv: Conversation): Content[] {
@@ -103,6 +108,15 @@ export async function runTurn(conv: Conversation, userText: string): Promise<Age
   } catch (e) {
     conv.messages.push({ role: "event", tool: "error", at: now(), text: `Agent error: ${String(e).slice(0, 300)}` });
     reply = `Sorry, I am having a technical problem right now. Please call the office on ${OFFICE_PHONE}.`;
+  }
+
+  // Refunds are not built, so the brief requires EVERY refund request to reach a person.
+  // That cannot depend on the model, and it holds even when the model call failed.
+  if (asksForRefund(userText) && !hasHandoff(conv.id, "refund_request")) {
+    const summary = `Refund request. Customer wrote: "${userText.slice(0, 500)}". See the transcript for order details.`;
+    executeTool("handoff_to_human", { reason: "refund_request", summary }, { conversation: conv });
+    conv.messages.push({ role: "event", tool: "handoff_to_human", at: now(), text: `Automatic handoff. ${summary}` });
+    reply += `\n\nI have passed your refund request to the office. They will reply within one business day. If it is urgent, call ${OFFICE_PHONE}.`;
   }
 
   conv.messages.push({ role: "assistant", text: reply, at: now() });

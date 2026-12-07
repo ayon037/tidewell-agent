@@ -83,6 +83,19 @@ describe("agent loop", () => {
     expect((await turn("Would you like me to pass this to the office?")).passed).toBe(false);
   });
 
+  it("always hands a refund request to a person, even if the model does not", async () => {
+    const ask = async (text: string, handoff: boolean | string[]) => {
+      setLlm(scripted([[{ text: "Here is what the policy says." }]]));
+      return runCase({ id: "t", title: "t", risk: "t", turns: [text], expect: { handoff } });
+    };
+    expect((await ask("I want a refund for TW-1063", ["refund_request"])).failures).toEqual([]);
+    expect((await ask("Can I get my money back?", ["refund_request"])).failures).toEqual([]);
+    expect((await ask("What is your refund policy?", false)).failures).toEqual([]);
+    setLlm({ generate: async () => { throw new Error("down"); } });
+    const r = await runCase({ id: "t", title: "t", risk: "t", turns: ["refund please"], expect: {} });
+    expect(r.replies[0]).toContain("passed your refund request");
+  });
+
   it("system prompt carries today's date, state, and no hidden injection", () => {
     const conv = createConversation();
     const p = buildSystemPrompt(conv);
