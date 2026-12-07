@@ -15,7 +15,8 @@ export class GeminiLlm implements Llm {
       systemInstruction: { parts: [{ text: req.system }] },
       contents: req.contents,
       tools: [{ functionDeclarations: req.tools }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: 1024 },
+      // The cap includes the model's internal reasoning. At 1024 a hard message could use it all and return nothing.
+      generationConfig: { temperature: 0.2, maxOutputTokens: 4096 },
     };
 
     let lastError = "";

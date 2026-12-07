@@ -61,7 +61,13 @@ describe("agent loop", () => {
     setLlm(scripted(Array.from({ length: 10 }, () => loop)));
     const r = await runCase({ id: "t", title: "t", risk: "t", turns: ["hi"], expect: {} });
     expect(r.usage.llmCalls).toBe(6);
-    expect(r.replies[0]).toContain("call the office");
+    expect(r.replies[0]).toContain("passed it to the office");
+  });
+
+  it("hands over to the office when the model returns nothing", async () => {
+    setLlm(scripted([[]]));
+    const r = await runCase({ id: "t", title: "t", risk: "t", turns: ["my washer is flooding"], expect: { handoff: ["other"] } });
+    expect(r.failures).toEqual([]);
   });
 
   it("system prompt carries today's date, state, and no hidden injection", () => {

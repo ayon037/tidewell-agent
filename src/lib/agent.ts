@@ -72,7 +72,17 @@ export async function runTurn(conv: Conversation, userText: string): Promise<Age
       }
       contents.push({ role: "user", parts: responses });
     }
-    if (!reply) reply = `Sorry, I could not finish that. Please call the office on ${OFFICE_PHONE} and they will help you.`;
+    if (!reply) {
+      // No answer (empty response or too many tool steps): never leave the customer at a dead end.
+      if (conv.status !== "handed_off") {
+        executeTool(
+          "handoff_to_human",
+          { reason: "other", summary: `The assistant could not produce an answer. Last customer message: "${userText.slice(0, 500)}"` },
+          { conversation: conv },
+        );
+      }
+      reply = `Sorry, I could not finish that, so I have passed it to the office. If it is urgent, call ${OFFICE_PHONE}.`;
+    }
   } catch (e) {
     conv.messages.push({ role: "event", tool: "error", at: now(), text: `Agent error: ${String(e).slice(0, 300)}` });
     reply = `Sorry, I am having a technical problem right now. Please call the office on ${OFFICE_PHONE}.`;
