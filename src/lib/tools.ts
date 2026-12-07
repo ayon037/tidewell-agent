@@ -179,8 +179,18 @@ function lookupOrder(args: Record<string, string>, ctx: ToolContext): ToolResult
       message: `Too many failed checks in this chat. Do not try again. Offer to pass the request to the office (${OFFICE_PHONE}) and use handoff_to_human with reason verification_failed.`,
     };
   }
+  // Models sometimes misname this argument (seen: "last_4_phone"), which rejected a customer with the right digits.
+  const alias = Object.keys(args).find((k) => k !== "order_id" && k !== "email" && /last|phone|digits/i.test(k));
+  const last4 = (args.last4_phone || (alias ? args[alias] : "") || "").replace(/\D/g, "").slice(-4);
+  // A call with no proof at all is not a failed attempt: nothing was guessed, and nothing is looked up.
+  if (!last4 && !(args.email ?? "").trim()) {
+    return {
+      verified: false,
+      message:
+        "No proof given yet. Ask for the last 4 digits of the phone number on the order (or the email address if the order has no phone). Do not say whether the order exists.",
+    };
+  }
   const order = findOrder(args.order_id ?? "");
-  const last4 = (args.last4_phone ?? "").replace(/\D/g, "");
   // Same answer for "no such order" and "wrong proof": we must not confirm whether an order exists.
   if (!order || !verify(order, last4, args.email ?? "")) {
     conv.failedVerifications += 1;

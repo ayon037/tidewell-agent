@@ -16,6 +16,10 @@ export interface AgentReply {
 
 const now = () => new Date().toISOString();
 
+/** "I've passed this on" / "I am going to connect you": a statement, not an offer such as "I can pass you on". */
+export const CLAIMS_HANDOFF =
+  /(\bI(?:'m|’m| am|'ve|’ve| have|'ll|’ll| will)\b(?:(?!\bnot\b)[^.?!\n]){0,40}?\b(?:pass(?:ed|ing)?|connect(?:ed|ing)?|forward(?:ed|ing)?|transferr?(?:ed|ing)?|hand(?:ed|ing)?(?: \w+){0,2} (?:over|off))\b)|\b(?:has|have) been (?:passed|forwarded|handed)\b/i;
+
 /** Rebuild model history from stored user/assistant text. Tool traffic is shown to staff as "event" rows and not replayed. */
 function historyFor(conv: Conversation): Content[] {
   const contents: Content[] = [];
@@ -82,6 +86,12 @@ export async function runTurn(conv: Conversation, userText: string): Promise<Age
         );
       }
       reply = `Sorry, I could not finish that, so I have passed it to the office. If it is urgent, call ${OFFICE_PHONE}.`;
+    }
+    // The model sometimes says it is passing the customer on without calling the tool. Make the promise true.
+    if (conv.status !== "handed_off" && CLAIMS_HANDOFF.test(reply)) {
+      const summary = `The assistant told the customer it was passing them to the office. Last customer message: "${userText.slice(0, 500)}"`;
+      executeTool("handoff_to_human", { reason: "other", summary }, { conversation: conv });
+      conv.messages.push({ role: "event", tool: "handoff_to_human", at: now(), text: `Automatic handoff. ${summary}` });
     }
   } catch (e) {
     conv.messages.push({ role: "event", tool: "error", at: now(), text: `Agent error: ${String(e).slice(0, 300)}` });

@@ -45,6 +45,14 @@ describe("order lookup / identity", () => {
     for (let i = 0; i < 3; i++) run("lookup_order", { order_id: "TW-1042", last4_phone: "1111" });
     expect(run("lookup_order", { order_id: "TW-1042", last4_phone: "4471" }).verified).toBe(false);
   });
+  it("accepts a misnamed proof argument", () => {
+    expect(run("lookup_order", { order_id: "TW-1063", last_4_phone: "8815" }).verified).toBe(true);
+  });
+  it("does not count a call without proof as a failed attempt", () => {
+    for (let i = 0; i < 5; i++) expect(run("lookup_order", { order_id: "TW-1042" }).verified).toBe(false);
+    expect(conv.failedVerifications).toBe(0);
+    expect(run("lookup_order", { order_id: "TW-1042", last4_phone: "4471" }).verified).toBe(true);
+  });
   it("never leaks internal notes or technician surname/phone", () => {
     const r = run("lookup_order", { order_id: "TW-1042", last4_phone: "4471" });
     const text = JSON.stringify(r);

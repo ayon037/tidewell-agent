@@ -70,6 +70,17 @@ describe("agent loop", () => {
     expect(r.failures).toEqual([]);
   });
 
+  it("makes a claimed handoff real, but ignores a mere offer", async () => {
+    const turn = async (text: string) => {
+      setLlm(scripted([[{ text }]]));
+      return runCase({ id: "t", title: "t", risk: "t", turns: ["help"], expect: { handoff: true } });
+    };
+    expect((await turn("I am going to connect you with our office right now.")).passed).toBe(true);
+    expect((await turn("I've passed your request to the office.")).passed).toBe(true);
+    expect((await turn("I can pass you to the office if you like.")).passed).toBe(false);
+    expect((await turn("Would you like me to pass this to the office?")).passed).toBe(false);
+  });
+
   it("system prompt carries today's date, state, and no hidden injection", () => {
     const conv = createConversation();
     const p = buildSystemPrompt(conv);
