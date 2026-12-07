@@ -22,11 +22,19 @@ export class GeminiLlm implements Llm {
     let lastError = "";
     // Free-tier keys hit 429/503 often (per-minute limits). Back off 4s, 8s, 16s, 30s before giving up.
     for (let attempt = 0; attempt < 5; attempt++) {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-goog-api-key": this.apiKey },
-        body: JSON.stringify(body),
-      });
+      let res: Response;
+      try {
+        res = await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-goog-api-key": this.apiKey },
+          body: JSON.stringify(body),
+        });
+      } catch (e) {
+        // A dropped connection is as temporary as a 503, so retry it the same way.
+        lastError = `Gemini network error: ${String(e)}`;
+        await sleep(Math.min(4000 * 2 ** attempt, 30000));
+        continue;
+      }
       if (res.ok) {
         const json = (await res.json()) as {
           candidates?: { content?: { parts?: Part[] }; finishReason?: string }[];
