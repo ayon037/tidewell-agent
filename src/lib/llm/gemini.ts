@@ -19,8 +19,8 @@ export class GeminiLlm implements Llm {
     };
 
     let lastError = "";
-    // Free-tier keys hit 429/503 often. Retry a few times with backoff before giving up.
-    for (let attempt = 0; attempt < 4; attempt++) {
+    // Free-tier keys hit 429/503 often (per-minute limits). Back off 4s, 8s, 16s, 30s before giving up.
+    for (let attempt = 0; attempt < 5; attempt++) {
       const res = await fetch(url, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": this.apiKey },
@@ -40,7 +40,7 @@ export class GeminiLlm implements Llm {
       }
       lastError = `Gemini ${res.status}: ${(await res.text()).slice(0, 300)}`;
       if (res.status !== 429 && res.status < 500) break;
-      await sleep(1500 * 2 ** attempt);
+      await sleep(Math.min(4000 * 2 ** attempt, 30000));
     }
     throw new Error(lastError);
   }

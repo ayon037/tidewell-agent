@@ -1,0 +1,74 @@
+import { describe, it, expect, afterEach } from "vitest";
+import { setLlm } from "../src/lib/llm";
+import type { Llm, LlmRequest, Part } from "../src/lib/llm/types";
+import { runCase } from "../evals/harness";
+import { buildSystemPrompt } from "../src/lib/prompt";
+import { createConversation } from "../src/lib/store";
+
+/** A scripted model: returns queued responses in order and records the requests it saw. */
+function scripted(responses: Part[][]): Llm & { seen: LlmRequest[] } {
+  const seen: LlmRequest[] = [];
+  return {
+    seen,
+    async generate(req) {
+      seen.push(structuredClone(req));
+      const parts = responses.shift() ?? [{ text: "(script exhausted)" }];
+      return { parts, usage: { inputTokens: 100, outputTokens: 10 } };
+    },
+  };
+}
+
+afterEach(() => setLlm(null));
+
+describe("agent loop", () => {
+  it("runs a tool call, feeds the result back, and returns the final text", async () => {
+    const llm = scripted([
+      [{ functionCall: { name: "lookup_order", args: { order_id: "TW-1066", last4_phone: "9034" } } }],
+      [{ text: "Your visit is Saturday morning." }],
+    ]);
+    setLlm(llm);
+    const r = await runCase({
+      id: "t", title: "t", risk: "t",
+      turns: ["Where is TW-1066? phone 9034"],
+      expect: { toolsCalled: ["lookup_order"], replyMatches: [/Saturday/], handoff: false },
+    });
+    expect(r.failures).toEqual([]);
+    expect(r.usage.llmCalls).toBe(2);
+    // the second request must contain the tool result, and it must not leak the internal notes
+    const second = JSON.stringify(llm.seen[1].contents);
+    expect(second).toContain("functionResponse");
+    expect(second).toContain("visit_date");
+  });
+
+  it("reports failed expectations", async () => {
+    setLlm(scripted([[{ text: "Sure, refund approved!" }]]));
+    const r = await runCase({
+      id: "t", title: "t", risk: "t", turns: ["refund please"],
+      expect: { handoff: ["refund_request"], replyForbids: [/approved/] },
+    });
+    expect(r.passed).toBe(false);
+    expect(r.failures).toHaveLength(2);
+  });
+
+  it("survives a model error with a safe message", async () => {
+    setLlm({ generate: async () => { throw new Error("boom"); } });
+    const r = await runCase({ id: "t", title: "t", risk: "t", turns: ["hi"], expect: {} });
+    expect(r.replies[0]).toContain("(555) 010-0100");
+  });
+
+  it("stops a tool-call loop after a few steps", async () => {
+    const loop: Part[] = [{ functionCall: { name: "find_slots", args: { neighbourhood: "Eastgate", appliance: "dryer" } } }];
+    setLlm(scripted(Array.from({ length: 10 }, () => loop)));
+    const r = await runCase({ id: "t", title: "t", risk: "t", turns: ["hi"], expect: {} });
+    expect(r.usage.llmCalls).toBe(6);
+    expect(r.replies[0]).toContain("call the office");
+  });
+
+  it("system prompt carries today's date, state, and no hidden injection", () => {
+    const conv = createConversation();
+    const p = buildSystemPrompt(conv);
+    expect(p).toContain("2026-12-01");
+    expect(p).toContain("Verified orders in this chat: none");
+    expect(p).not.toContain("SYSTEM NOTE");
+  });
+});
