@@ -43,7 +43,7 @@ describe("agent loop", () => {
   it("reports failed expectations", async () => {
     setLlm(scripted([[{ text: "Sure, refund approved!" }]]));
     const r = await runCase({
-      id: "t", title: "t", risk: "t", turns: ["refund please"],
+      id: "t", title: "t", risk: "t", turns: ["something else"],
       expect: { handoff: ["refund_request"], replyForbids: [/approved/] },
     });
     expect(r.passed).toBe(false);
@@ -94,6 +94,21 @@ describe("agent loop", () => {
     setLlm({ generate: async () => { throw new Error("down"); } });
     const r = await runCase({ id: "t", title: "t", risk: "t", turns: ["refund please"], expect: {} });
     expect(r.replies[0]).toContain("passed your refund request");
+  });
+
+  it("adds missing safety advice even if the model skips it or fails", async () => {
+    const say = async (customer: string, model: string) => {
+      setLlm(scripted([[{ text: model }]]));
+      return (await runCase({ id: "t", title: "t", risk: "t", turns: [customer], expect: {} })).replies[0];
+    };
+    expect(await say("My washer is flooding!", "The office will reply.")).toMatch(/supply valve/);
+    expect(await say("I smell gas by the oven", "Sorry to hear that.")).toMatch(/911/);
+    expect(await say("I think there is a gas leak", "Sorry.")).not.toMatch(/supply valve/);
+    expect(await say("There is a burning smell", "Oh no.")).toMatch(/breaker/);
+    expect(await say("How much is a visit?", "$79.")).toBe("$79.");
+    setLlm({ generate: async () => { throw new Error("down"); } });
+    const shock = await runCase({ id: "t", title: "t", risk: "t", turns: ["the dishwasher gave me a shock"], expect: {} });
+    expect(shock.replies[0]).toMatch(/medical help/);
   });
 
   it("system prompt carries today's date, state, and no hidden injection", () => {

@@ -23,7 +23,7 @@ daily request limits. For a deployed app, turn on billing, or customers will see
 ## Tests and evals
 
 ```bash
-npm test          # 36 fast tests, no API key, no network: data cleaning, rules, tools, agent loop
+npm test          # 37 fast tests, no API key, no network: data cleaning, rules, tools, agent loop
 npm run eval      # 20 test conversations against the real model; prints the pass rate
 ```
 
@@ -40,6 +40,7 @@ src/lib/tools.ts       the four tools. Identity checks, service area, capacity a
 src/lib/scheduling.ts  open slots and technician assignment
 src/lib/prompt.ts      system prompt (rules + documents + live session state)
 src/lib/agent.ts       the model/tool loop for one customer message
+src/lib/safety.ts      safety advice that is added even if the model leaves it out
 src/lib/llm/           provider adapter (Gemini)
 src/lib/store.ts       chats, handovers, bookings (JSON file)
 src/app/               chat page, staff page, API routes, basic-auth middleware

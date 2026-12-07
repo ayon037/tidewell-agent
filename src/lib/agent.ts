@@ -2,6 +2,7 @@ import { getLlm } from "./llm";
 import type { Content, Part } from "./llm/types";
 import { buildSystemPrompt } from "./prompt";
 import { OFFICE_PHONE } from "./policy";
+import { isShock, missingSafetyAdvice } from "./safety";
 import { ChatMessage, Conversation, hasHandoff, saveConversation } from "./store";
 import { executeTool, toolDeclarations } from "./tools";
 
@@ -117,6 +118,15 @@ export async function runTurn(conv: Conversation, userText: string): Promise<Age
     executeTool("handoff_to_human", { reason: "refund_request", summary }, { conversation: conv });
     conv.messages.push({ role: "event", tool: "handoff_to_human", at: now(), text: `Automatic handoff. ${summary}` });
     reply += `\n\nI have passed your refund request to the office. They will reply within one business day. If it is urgent, call ${OFFICE_PHONE}.`;
+  }
+
+  // Safety advice goes first, and an electric shock always reaches the office. Neither depends on the model.
+  const advice = missingSafetyAdvice(userText, reply);
+  if (advice.length) reply = `${advice.join("\n")}\n\n${reply}`;
+  if (isShock(userText) && !hasHandoff(conv.id, "electric_shock")) {
+    const summary = `Customer reports an electric shock: "${userText.slice(0, 500)}"`;
+    executeTool("handoff_to_human", { reason: "electric_shock", summary }, { conversation: conv });
+    conv.messages.push({ role: "event", tool: "handoff_to_human", at: now(), text: `Automatic handoff. ${summary}` });
   }
 
   conv.messages.push({ role: "assistant", text: reply, at: now() });
