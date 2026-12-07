@@ -11,6 +11,7 @@ Next.js 15, React 19, TypeScript. The model is Gemini `gemini-3.5-flash-lite`, b
 Needs Node 20 or newer.
 
 ```bash
+nvm use                        # if you use nvm; picks Node 20 from .nvmrc
 npm install
 cp .env.example .env.local     # then edit: add GEMINI_API_KEY and a STAFF_PASSWORD
 npm run dev                    # http://localhost:3000   (staff page: /staff, any username)
