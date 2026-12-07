@@ -64,6 +64,6 @@ On Render, Railway or Fly: deploy this repo with the Dockerfile, mount a volume 
 | Name | Purpose |
 | --- | --- |
 | `GEMINI_API_KEY` | Model access (required) |
-| `GEMINI_MODEL` | Default `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Default `gemini-3.5-flash` |
 | `STAFF_PASSWORD` | Password for `/staff` (HTTP basic auth, any username). Staff page refuses everyone if unset |
 | `DATA_DIR` | Where `store.json` lives. Default `.data` |

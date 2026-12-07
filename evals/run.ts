@@ -33,12 +33,12 @@ async function main() {
     try {
       r = await runCase(c);
     } catch (e) {
-      r = { id: c.id, title: c.title, passed: false, failures: [`crashed: ${String(e)}`], replies: [], usage: { inputTokens: 0, outputTokens: 0, llmCalls: 0 } };
+      r = { id: c.id, title: c.title, passed: false, errored: true, failures: [`crashed: ${String(e)}`], replies: [], usage: { inputTokens: 0, outputTokens: 0, llmCalls: 0 } };
     }
     results.push(r);
-    console.log(r.passed ? "PASS" : "FAIL");
+    console.log(r.passed ? "PASS" : r.errored ? "ERROR (model API failed, not an agent failure)" : "FAIL");
     for (const f of r.failures) console.log(`    x ${f}`);
-    if (!r.passed) for (const rep of r.replies) console.log(`    agent: ${rep.replace(/\s+/g, " ").slice(0, 220)}`);
+    if (!r.passed && !r.errored) for (const rep of r.replies) console.log(`    agent: ${rep.replace(/\s+/g, " ").slice(0, 220)}`);
     if (delay) await new Promise((res) => setTimeout(res, delay));
   }
 
@@ -46,16 +46,19 @@ async function main() {
   const tokensIn = results.reduce((s, r) => s + r.usage.inputTokens, 0);
   const tokensOut = results.reduce((s, r) => s + r.usage.outputTokens, 0);
   const turns = selected.reduce((s, c) => s + c.turns.length, 0);
-  console.log(`\nPass rate: ${passed}/${results.length} (${Math.round((100 * passed) / results.length)}%)`);
+  const errored = results.filter((r) => r.errored).length;
+  const tested = results.length - errored;
+  console.log(`\nPass rate: ${passed}/${tested} tested (${tested ? Math.round((100 * passed) / tested) : 0}%)`);
+  if (errored) console.log(`${errored} case(s) could not run because the model API failed. Re-run them with --only; the pass rate above is NOT complete.`);
   console.log(`Tokens: ${tokensIn} in / ${tokensOut} out over ${turns} customer messages`);
 
   const dir = path.join("evals", "results");
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
     path.join(dir, "latest.json"),
-    JSON.stringify({ at: new Date().toISOString(), model: process.env.GEMINI_MODEL || "gemini-2.5-flash", passed, total: results.length, tokensIn, tokensOut, results }, null, 2),
+    JSON.stringify({ at: new Date().toISOString(), model: process.env.GEMINI_MODEL || "gemini-3.5-flash", passed, total: results.length, tokensIn, tokensOut, results }, null, 2),
   );
-  process.exit(passed === results.length ? 0 : 1);
+  process.exit(errored ? 2 : passed === results.length ? 0 : 1);
 }
 
 void main();

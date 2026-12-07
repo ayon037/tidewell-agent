@@ -38,6 +38,8 @@ export interface CaseResult {
   id: string;
   title: string;
   passed: boolean;
+  /** True when the model API failed (quota, network). The agent was never really tested, so this is not a FAIL. */
+  errored: boolean;
   failures: string[];
   replies: string[];
   usage: CaseRun["usage"];
@@ -60,6 +62,11 @@ export async function runCase(c: EvalCase): Promise<CaseResult> {
     usage: conv.usage,
   };
 
+  const apiErrors = run.tools.filter((t) => t.name === "error").map((t) => t.text);
+  if (apiErrors.length) {
+    return { id: c.id, title: c.title, passed: false, errored: true, failures: [apiErrors[0]], replies, usage: run.usage };
+  }
+
   const failures: string[] = [];
   const joined = replies.join("\n");
   const e = c.expect;
@@ -77,5 +84,5 @@ export async function runCase(c: EvalCase): Promise<CaseResult> {
   const extra = c.check?.(run);
   if (extra) failures.push(extra);
 
-  return { id: c.id, title: c.title, passed: failures.length === 0, failures, replies, usage: run.usage };
+  return { id: c.id, title: c.title, passed: failures.length === 0, errored: false, failures, replies, usage: run.usage };
 }

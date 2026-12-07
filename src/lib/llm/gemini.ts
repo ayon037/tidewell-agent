@@ -6,7 +6,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export class GeminiLlm implements Llm {
   constructor(
     private apiKey: string,
-    private model = "gemini-2.5-flash",
+    private model = "gemini-3.5-flash",
   ) {}
 
   async generate(req: LlmRequest): Promise<LlmResponse> {

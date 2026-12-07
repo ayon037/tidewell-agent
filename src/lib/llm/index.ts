@@ -14,7 +14,7 @@ export function getLlm(): Llm {
   if (provider === "gemini") {
     const key = process.env.GEMINI_API_KEY;
     if (!key) throw new Error("GEMINI_API_KEY is not set. Copy .env.example to .env.local and add a key.");
-    return new GeminiLlm(key, process.env.GEMINI_MODEL || "gemini-2.5-flash");
+    return new GeminiLlm(key, process.env.GEMINI_MODEL || "gemini-3.5-flash");
   }
   throw new Error(`Unknown LLM_PROVIDER "${provider}"`);
 }
