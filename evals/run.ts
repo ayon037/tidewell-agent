@@ -56,7 +56,7 @@ async function main() {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(
     path.join(dir, "latest.json"),
-    JSON.stringify({ at: new Date().toISOString(), model: process.env.GEMINI_MODEL || "gemini-3.5-flash", passed, total: results.length, tokensIn, tokensOut, results }, null, 2),
+    JSON.stringify({ at: new Date().toISOString(), model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite", passed, total: results.length, tokensIn, tokensOut, results }, null, 2),
   );
   process.exit(errored ? 2 : passed === results.length ? 0 : 1);
 }

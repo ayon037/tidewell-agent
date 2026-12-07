@@ -1,7 +1,7 @@
 # Tidewell support agent
 
 A chat assistant for Tidewell Appliance Repair plus a staff page for the office.
-Next.js 15, React 19, TypeScript. The model is Gemini (free tier is enough), behind one small adapter file.
+Next.js 15, React 19, TypeScript. The model is Gemini `gemini-3.5-flash-lite`, behind one small adapter file.
 
 - **Customer chat** (`/`): answers from the client's documents, checks order status, books visits, hands over to the office.
 - **Staff page** (`/staff`, password protected): every chat with its full transcript, every handover with a reason and summary, every booking. Refreshes every 10 seconds.
@@ -16,12 +16,13 @@ cp .env.example .env.local     # then edit: add GEMINI_API_KEY and a STAFF_PASSW
 npm run dev                    # http://localhost:3000   (staff page: /staff, any username)
 ```
 
-Get a free Gemini key at https://aistudio.google.com/apikey (no card needed).
+Get a Gemini key at https://aistudio.google.com/apikey. A free key works for trying it out, but the free tier has
+daily request limits. For a deployed app, turn on billing, or customers will see "technical problem" once the limit is hit.
 
 ## Tests and evals
 
 ```bash
-npm test          # 30 fast tests, no API key, no network: data cleaning, rules, tools, agent loop
+npm test          # 34 fast tests, no API key, no network: data cleaning, rules, tools, agent loop
 npm run eval      # 20 test conversations against the real model; prints the pass rate
 ```
 
@@ -64,6 +65,6 @@ On Render, Railway or Fly: deploy this repo with the Dockerfile, mount a volume 
 | Name | Purpose |
 | --- | --- |
 | `GEMINI_API_KEY` | Model access (required) |
-| `GEMINI_MODEL` | Default `gemini-3.5-flash` |
+| `GEMINI_MODEL` | Default `gemini-3.5-flash-lite` |
 | `STAFF_PASSWORD` | Password for `/staff` (HTTP basic auth, any username). Staff page refuses everyone if unset |
 | `DATA_DIR` | Where `store.json` lives. Default `.data` |
